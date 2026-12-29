@@ -1231,7 +1231,7 @@ fn the_library_lists_the_vaults_that_were_created_or_opened_and_needs_no_session
     tick(&env);
     let listed: Vec<VaultEntry> = env.call(None, CommandName::ListVaults, json!({})).expect("lists");
     assert_eq!(
-        listed.iter().map(|e| e.path.rsplit('/').next().unwrap()).collect::<Vec<_>>(),
+        listed.iter().map(|e| Path::new(&e.path).file_name().unwrap()).collect::<Vec<_>>(),
         ["B.aurion", "A.aurion"],
         "newest first"
     );
