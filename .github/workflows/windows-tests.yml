@@ -23,7 +23,7 @@ jobs:
     if: github.repository == 'miniumquasar/Aurion-Win'
     runs-on: windows-latest
     # The tests run about nine times slower here than on the Mac, more than one job's six hours,
-    # so the two slowest packages have a job of their own.
+    # so the slowest package has a job of its own and the next one is split into five.
     strategy:
       fail-fast: false
       matrix:
@@ -31,8 +31,22 @@ jobs:
           - part: static
           - part: app
             packages: -p aurion-app
-          - part: cli
+          # aurion-cli by module; the last part takes every module the first four do not name.
+          - part: cli-1
             packages: -p aurion-cli
+            tests: 'ae_checks:: ae_return_checks:: bank_checks:: bd_checks:: bd_doc_checks:: checklist_checks:: cli:: compose:: de_checks:: de_doc_checks:: de_return_checks:: engagement_checks:: eu_checks:: eu_doc_checks:: eu_recap_checks:: fr_checks:: fr_doc_checks:: fr_return_checks:: harness:: in_checks:: in_doc_checks:: ledger_checks:: numbers_checks::'
+          - part: cli-2
+            packages: -p aurion-cli
+            tests: 'pack_checks:: pack_tool::'
+          - part: cli-3
+            packages: -p aurion-cli
+            tests: 's11_checks:: s12_checks:: sales_checks::'
+          - part: cli-4
+            packages: -p aurion-cli
+            tests: 'script::'
+          - part: cli-5
+            packages: -p aurion-cli
+            tests: '--skip ae_checks:: --skip ae_return_checks:: --skip bank_checks:: --skip bd_checks:: --skip bd_doc_checks:: --skip checklist_checks:: --skip cli:: --skip compose:: --skip de_checks:: --skip de_doc_checks:: --skip de_return_checks:: --skip engagement_checks:: --skip eu_checks:: --skip eu_doc_checks:: --skip eu_recap_checks:: --skip fr_checks:: --skip fr_doc_checks:: --skip fr_return_checks:: --skip harness:: --skip in_checks:: --skip in_doc_checks:: --skip ledger_checks:: --skip numbers_checks:: --skip pack_checks:: --skip pack_tool:: --skip s11_checks:: --skip s12_checks:: --skip sales_checks:: --skip script::'
           - part: rest
             packages: --workspace --exclude aurion-app --exclude aurion-cli
     # GitHub's maximum.
@@ -91,9 +105,10 @@ jobs:
         env:
           PACKAGES: ${{ matrix.packages }}
           FILTER: ${{ inputs.filter }}
+          TESTS: ${{ matrix.tests }}
         run: |
           mkdir -p target/gate-logs
-          cargo test ${PACKAGES} --no-fail-fast ${FILTER:+"$FILTER"} 2>&1 | tee target/gate-logs/windows-tests.log
+          cargo test ${PACKAGES} --no-fail-fast -- ${FILTER:-${TESTS}} 2>&1 | tee target/gate-logs/windows-tests.log
 
       - name: The failing tests, on the run's summary page
         if: ${{ !cancelled() && matrix.part != 'static' }}
