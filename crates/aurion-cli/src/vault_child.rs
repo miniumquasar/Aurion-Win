@@ -33,7 +33,7 @@ pub struct ChildOutcome {
     pub printed: String,
     /// The child ended with exit code 0.
     pub exited_zero: bool,
-    /// The child was ended by a signal (an abort, a kill) and gave no exit code.
+    /// The child was ended by a signal or an abort, not by returning.
     pub killed: bool,
 }
 
@@ -68,7 +68,11 @@ pub fn run_child(arguments: &[&str]) -> Result<ChildOutcome, String> {
     Ok(ChildOutcome {
         printed: String::from_utf8_lossy(&output.stdout).trim().to_owned(),
         exited_zero: output.status.success(),
-        killed: output.status.code().is_none(),
+        // Windows gives an abort an exit code of its own instead of no code.
+        killed: match output.status.code() {
+            None => true,
+            Some(code) => cfg!(windows) && code == 0xC000_0409_u32 as i32,
+        },
     })
 }
 
