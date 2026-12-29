@@ -22,7 +22,20 @@ jobs:
     # The same main branch is pushed to Aurion-MAC too; only Aurion-Win tests on Windows.
     if: github.repository == 'miniumquasar/Aurion-Win'
     runs-on: windows-latest
-    # GitHub's maximum: unoptimised, the tests ran about ten times slower here than on the Mac.
+    # The tests run about nine times slower here than on the Mac, more than one job's six hours,
+    # so the two slowest packages have a job of their own.
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: static
+          - part: app
+            packages: -p aurion-app
+          - part: cli
+            packages: -p aurion-cli
+          - part: rest
+            packages: --workspace --exclude aurion-app --exclude aurion-cli
+    # GitHub's maximum.
     timeout-minutes: 360
     env:
       # Optimises the crates and the C code (SQLCipher, OpenSSL) the tests spend their time in.
@@ -61,39 +74,40 @@ jobs:
         run: npm run build
 
       - name: 2 UI money check
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.part == 'static' }}
         run: cargo xtask check-ui-money
 
       # The first compile of the Windows-only code with every warning refused.
       - name: 3 Clippy
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.part == 'static' }}
         run: cargo clippy --all-targets -- -D warnings
 
       - name: 4 Static checks
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.part == 'static' }}
         run: cargo xtask check-all
 
       - name: 5 Tests
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.part != 'static' }}
         env:
+          PACKAGES: ${{ matrix.packages }}
           FILTER: ${{ inputs.filter }}
         run: |
           mkdir -p target/gate-logs
-          cargo test --workspace --no-fail-fast ${FILTER:+"$FILTER"} 2>&1 | tee target/gate-logs/windows-tests.log
+          cargo test ${PACKAGES} --no-fail-fast ${FILTER:+"$FILTER"} 2>&1 | tee target/gate-logs/windows-tests.log
 
       - name: The failing tests, on the run's summary page
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.part != 'static' }}
         run: |
           {
-            echo "### Windows tests"
+            echo "### Windows tests: ${{ matrix.part }}"
             echo '```'
             grep -E "^test .* FAILED|^test result:|^error" target/gate-logs/windows-tests.log || echo "no test output"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.part != 'static' }}
         with:
-          name: windows-test-log
+          name: windows-test-log-${{ matrix.part }}
           path: target/gate-logs/windows-tests.log
           if-no-files-found: warn
