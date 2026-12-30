@@ -285,11 +285,12 @@ pub fn check_path(path: &VaultPath) -> Result<(), L0Error> {
 /// and D-27 and runs `quick_check`.
 pub(crate) fn open_connection(file: &Path, key: &DataKey) -> Result<Connection, L0Error> {
     let connection = Connection::open(file).map_err(|e| storage(file, e))?;
-    // Off Apple and Android, SQLCipher logs to stderr, which the CLI reads as
-    // its own output. Its failures still come back as errors.
+    // Off Apple and Android, SQLCipher logs to stderr, where the CLI writes its
+    // own lines. Its failures still come back as errors. Set the level, not
+    // `cipher_log = off`: that one crashes a thread that is logging.
     connection
         .execute_batch(&format!(
-            "PRAGMA cipher_log = off; PRAGMA key = \"x'{}'\";",
+            "PRAGMA cipher_log_level = NONE; PRAGMA key = \"x'{}'\";",
             hex(&key.0)
         ))
         .map_err(|e| storage(file, e))?;
